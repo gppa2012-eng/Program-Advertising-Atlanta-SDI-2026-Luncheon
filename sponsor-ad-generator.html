@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sponsor Ad Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root {
+    --paper: #EDEFE6;
+    --ink: #22282B;
+    --oxblood: #7A2E2E;
+    --brass: #A98A3E;
+    --line: #C9CBBE;
+    --panel: #F7F8F2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--ink);
+    font-family: 'Inter', -apple-system, sans-serif;
+  }
+  .app {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    min-height: 100vh;
+  }
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+  }
+
+  /* ---- LEFT: control panel ---- */
+  .controls {
+    background: var(--panel);
+    padding: 32px 28px 60px;
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+  }
+  .controls h1 {
+    font-family: 'Fraunces', serif;
+    font-size: 1.5rem;
+    margin: 0 0 4px;
+    letter-spacing: 0.2px;
+  }
+  .controls .sub {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--oxblood);
+    margin: 0 0 28px;
+  }
+  .field { margin-bottom: 20px; }
+  .field label {
+    display: block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #555;
+    margin-bottom: 6px;
+  }
+  .field input[type="text"],
+  .field textarea,
+  .field select {
+    width: 100%;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.95rem;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: #fff;
+    color: var(--ink);
+  }
+  .field textarea { min-height: 74px; resize: vertical; }
+  .field input:focus, .field textarea:focus, .field select:focus {
+    outline: 2px solid var(--oxblood);
+    outline-offset: 1px;
+  }
+  .field input[type="file"] {
+    width: 100%;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.85rem;
+  }
+  .tier-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .tier-btn {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 9px 6px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: #fff;
+    cursor: pointer;
+    text-align: center;
+  }
+  .tier-btn.active {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: #fff;
+  }
+  .size-row {
+    display: flex;
+    gap: 8px;
+  }
+  .size-row button {
+    flex: 1;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    padding: 8px 4px;
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .size-row button.active {
+    background: var(--oxblood);
+    border-color: var(--oxblood);
+    color: #fff;
+  }
+  .actions {
+    margin-top: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .actions button {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 12px;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  #downloadBtn { background: var(--ink); color: #fff; }
+  #printBtn { background: transparent; color: var(--ink); border: 1px solid var(--ink) !important; }
+
+  /* ---- RIGHT: preview stage ---- */
+  .stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 30px;
+    background:
+      radial-gradient(circle at 20% 20%, #2a3238 0%, transparent 45%),
+      var(--ink);
+  }
+
+  /* the ad card itself */
+  .ad-card {
+    background: var(--paper);
+    position: relative;
+    box-shadow: 0 30px 60px rgba(0,0,0,0.4);
+    padding: 42px 40px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: width 0.25s ease, height 0.25s ease;
+    border: 1px solid rgba(0,0,0,0.06);
+  }
+  .ad-card::before {
+    content: "";
+    position: absolute;
+    inset: 14px;
+    border: 1px solid rgba(34,40,43,0.25);
+    pointer-events: none;
+  }
+  .ad-card.size-full   { width: 540px; height: 700px; }
+  .ad-card.size-half   { width: 700px; height: 450px; }
+  .ad-card.size-quarter{ width: 460px; height: 590px; }
+
+  .ad-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .ad-eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--oxblood);
+  }
+
+  .ad-logo {
+    max-width: 120px;
+    max-height: 70px;
+    object-fit: contain;
+  }
+  .ad-logo-placeholder {
+    width: 90px;
+    height: 56px;
+    border: 1px dashed rgba(34,40,43,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    color: rgba(34,40,43,0.4);
+    text-align: center;
+  }
+
+  .ad-body { margin-top: 28px; }
+  .ad-business {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 2.3rem;
+    line-height: 1.05;
+    margin: 0 0 10px;
+    word-break: break-word;
+  }
+  .ad-tagline {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 1.05rem;
+    color: var(--oxblood);
+    margin: 0 0 20px;
+  }
+  .ad-message {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: #333;
+    max-width: 90%;
+  }
+
+  .ad-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-top: 1px solid rgba(34,40,43,0.25);
+    padding-top: 14px;
+  }
+  .ad-contact {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    color: #444;
+  }
+
+  /* Signature element: tier seal */
+  .seal {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 600;
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #fff;
+    line-height: 1.2;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.25), inset 0 0 0 3px rgba(255,255,255,0.35);
+    flex-shrink: 0;
+  }
+  .seal span { display: block; }
+  .seal .tier-name { font-size: 0.66rem; }
+  .seal .event-word { font-size: 0.52rem; opacity: 0.85; margin-top: 2px; }
+
+  /* tier color themes */
+  .tier-platinum { background: linear-gradient(145deg,#8b939c,#565c62); }
+  .tier-gold     { background: linear-gradient(145deg,#c9a227,#8a6d14); }
+  .tier-silver   { background: linear-gradient(145deg,#a9adae,#6f7374); }
+  .tier-bronze   { background: linear-gradient(145deg,#a9713f,#7a4f28); }
+  .tier-community{ background: linear-gradient(145deg,#4a5259,#2c3236); }
+
+  .footer-note {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    color: #7a8085;
+    text-align: center;
+    margin-top: 18px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="controls">
+    <h1>Sponsor Ad Builder</h1>
+    <p class="sub">Fill in — the ad on the right updates as you go</p>
+
+    <div class="field">
+      <label for="business">Business / Organization Name</label>
+      <input type="text" id="business" placeholder="Riverside Hardware Co.">
+    </div>
+
+    <div class="field">
+      <label for="tagline">Tagline (optional)</label>
+      <input type="text" id="tagline" placeholder="Proud to build with our community">
+    </div>
+
+    <div class="field">
+      <label for="message">Ad Message</label>
+      <textarea id="message" placeholder="A short line about what you offer, or a congratulations / support message for the event."></textarea>
+    </div>
+
+    <div class="field">
+      <label for="contact">Contact Line</label>
+      <input type="text" id="contact" placeholder="www.riversidehardware.com  ·  (555) 010-2200">
+    </div>
+
+    <div class="field">
+      <label for="eventword">Event / Program Name</label>
+      <input type="text" id="eventword" placeholder="Spring Benefit 2026">
+    </div>
+
+    <div class="field">
+      <label for="logo">Logo (optional)</label>
+      <input type="file" id="logo" accept="image/*">
+    </div>
+
+    <div class="field">
+      <label>Sponsor Tier</label>
+      <div class="tier-grid" id="tierGrid">
+        <button type="button" class="tier-btn active" data-tier="platinum">Platinum</button>
+        <button type="button" class="tier-btn" data-tier="gold">Gold</button>
+        <button type="button" class="tier-btn" data-tier="silver">Silver</button>
+        <button type="button" class="tier-btn" data-tier="bronze">Bronze</button>
+        <button type="button" class="tier-btn" data-tier="community" style="grid-column: span 2;">Community Supporter</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Ad Size</label>
+      <div class="size-row" id="sizeRow">
+        <button type="button" class="active" data-size="full">Full Page</button>
+        <button type="button" data-size="half">Half Page</button>
+        <button type="button" data-size="quarter">Quarter Page</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="downloadBtn">Download as Image</button>
+      <button id="printBtn">Print Ad</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="ad-card size-full" id="adCard">
+      <div class="ad-top">
+        <span class="ad-eyebrow" id="eyebrowOut">Proud Sponsor</span>
+        <div id="logoSlot">
+          <div class="ad-logo-placeholder">Logo<br>appears here</div>
+        </div>
+      </div>
+
+      <div class="ad-body">
+        <h2 class="ad-business" id="businessOut">Your Business Name</h2>
+        <p class="ad-tagline" id="taglineOut" style="display:none;"></p>
+        <p class="ad-message" id="messageOut">Your ad message will appear here as you type it on the left.</p>
+      </div>
+
+      <div class="ad-bottom">
+        <p class="ad-contact" id="contactOut">www.yourbusiness.com</p>
+        <div class="seal tier-platinum" id="sealOut">
+          <span>
+            <span class="tier-name">Platinum</span>
+            <span class="event-word" id="sealEventOut">Sponsor</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="footer-note" style="position:fixed; bottom:10px; right:20px;">Built with the Sponsor Ad Builder</p>
+
+<script>
+  const el = id => document.getElementById(id);
+  const businessIn = el('business'), taglineIn = el('tagline'), messageIn = el('message'),
+        contactIn = el('contact'), eventIn = el('eventword'), logoIn = el('logo');
+
+  const businessOut = el('businessOut'), taglineOut = el('taglineOut'),
+        messageOut = el('messageOut'), contactOut = el('contactOut'),
+        sealEventOut = el('sealEventOut'), logoSlot = el('logoSlot'),
+        adCard = el('adCard'), sealOut = el('sealOut');
+
+  let currentTier = 'platinum';
+  const tierLabels = {
+    platinum: 'Platinum', gold: 'Gold', silver: 'Silver',
+    bronze: 'Bronze', community: 'Community'
+  };
+
+  function update() {
+    businessOut.textContent = businessIn.value.trim() || 'Your Business Name';
+
+    if (taglineIn.value.trim()) {
+      taglineOut.textContent = taglineIn.value.trim();
+      taglineOut.style.display = 'block';
+    } else {
+      taglineOut.style.display = 'none';
+    }
+
+    messageOut.textContent = messageIn.value.trim() ||
+      'Your ad message will appear here as you type it on the left.';
+
+    contactOut.textContent = contactIn.value.trim() || 'www.yourbusiness.com';
+
+    sealEventOut.textContent = eventIn.value.trim() ? eventIn.value.trim() : 'Sponsor';
+  }
+
+  [businessIn, taglineIn, messageIn, contactIn, eventIn].forEach(input =>
+    input.addEventListener('input', update)
+  );
+
+  logoIn.addEventListener('change', () => {
+    const file = logoIn.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      logoSlot.innerHTML = `<img src="${e.target.result}" class="ad-logo" alt="Sponsor logo">`;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('tierGrid').addEventListener('click', e => {
+    const btn = e.target.closest('.tier-btn');
+    if (!btn) return;
+    document.querySelectorAll('.tier-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTier = btn.dataset.tier;
+    sealOut.className = 'seal tier-' + currentTier;
+    sealOut.querySelector('.tier-name').textContent = tierLabels[currentTier];
+  });
+
+  document.getElementById('sizeRow').addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    document.querySelectorAll('#sizeRow button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    adCard.className = 'ad-card size-' + btn.dataset.size;
+  });
+
+  document.getElementById('downloadBtn').addEventListener('click', () => {
+    html2canvas(adCard, { scale: 2, backgroundColor: '#EDEFE6' }).then(canvas => {
+      const link = document.createElement('a');
+      const name = (businessIn.value.trim() || 'sponsor').replace(/\s+/g, '-').toLowerCase();
+      link.download = `${name}-ad.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+  });
+
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+  update();
+</script>
+
+<style media="print">
+  .controls { display: none !important; }
+  .app { display: block; }
+  body { background: #fff; }
+  .stage {
+    background: none !important;
+    padding: 0 !important;
+    display: flex;
+    justify-content: flex-start;
+  }
+  .ad-card { box-shadow: none !important; }
+</style>
+</body>
+</html>
